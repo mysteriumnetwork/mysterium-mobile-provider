@@ -17,8 +17,8 @@ import network.mysterium.provider.Config
 import network.mysterium.provider.DeeplinkPath
 import network.mysterium.provider.core.CoreViewModel
 import network.mysterium.provider.domain.DeeplinkRedirectionInteractor
-import network.mysterium.provider.ui.navigation.NavigationDestination
 import network.mysterium.provider.ui.navigation.params.NodeUiParam
+import java.io.IOException
 
 class NodeUIViewModel(
     private val params: NodeUiParam?,
@@ -42,7 +42,7 @@ class NodeUIViewModel(
                 Config.stripeRedirectUrl,
                 Config.payPalRedirectUrl,
             ),
-            showResetPasswordConfirmation = false,
+            resetPassword = null,
         )
     }
 
@@ -69,12 +69,24 @@ class NodeUIViewModel(
                 setState { copy(reload = event.reload) }
             }
 
-            NodeUI.Event.ConfirmResetPassword -> {
-                resetPassword()
+            is NodeUI.Event.UpdatePassword -> {
+                setState { copy(resetPassword = resetPassword?.copy(password = event.value, error = null)) }
+            }
+
+            is NodeUI.Event.UpdateRepeatedPassword -> {
+                setState { copy(resetPassword = resetPassword?.copy(repeated = event.value, error = null)) }
+            }
+
+            NodeUI.Event.ResetPassword -> {
+                checkPassword()
+            }
+
+            NodeUI.Event.ScreenLockConfirmed -> {
+                setPassword()
             }
 
             NodeUI.Event.CancelResetPassword -> {
-                setState { copy(showResetPasswordConfirmation = false) }
+                setState { copy(resetPassword = null) }
             }
         }
     }
@@ -92,10 +104,31 @@ class NodeUIViewModel(
         }
     }
 
-    private fun resetPassword() = launch {
-        setState { copy(showResetPasswordConfirmation = false) }
-        node.resetPassword()
-        setEffect { NodeUI.Effect.Navigation(NavigationDestination.NodeUI()) }
+    private fun checkPassword() {
+        val form = currentState.resetPassword ?: return
+        val error = when {
+            form.password.length < Config.minPasswordLength -> NodeUI.PasswordError.TOO_SHORT
+            form.password.toByteArray().size > Config.maxPasswordBytes -> NodeUI.PasswordError.TOO_LONG
+            form.password != form.repeated -> NodeUI.PasswordError.DO_NOT_MATCH
+            else -> null
+        }
+        if (error == null) {
+            setEffect { NodeUI.Effect.ConfirmScreenLock }
+        } else {
+            setState { copy(resetPassword = form.copy(error = error)) }
+        }
+    }
+
+    private fun setPassword() = launch {
+        val form = currentState.resetPassword ?: return@launch
+        setState { copy(resetPassword = null) }
+        try {
+            node.setPassword(form.password)
+            setEffect { NodeUI.Effect.PasswordChanged }
+        } catch (e: IOException) {
+            Log.e("NodeUI", "Unable to change the password", e)
+            setState { copy(resetPassword = form.copy(error = NodeUI.PasswordError.NOT_CHANGED)) }
+        }
     }
 
     private fun observeIdentity() = launch {
@@ -111,7 +144,7 @@ class NodeUIViewModel(
         when {
             stringUrl.contains(Config.redirectUriReplacement) -> redirectionUrlReplacement(stringUrl)
             path.startsWith(Config.forgotPasswordLink) -> {
-                setState { copy(showResetPasswordConfirmation = true) }
+                setState { copy(resetPassword = NodeUI.ResetPassword()) }
             }
 
             path.startsWith(Config.stripeRedirectUrl) || path.startsWith(Config.payPalRedirectUrl) -> {

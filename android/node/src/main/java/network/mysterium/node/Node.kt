@@ -54,9 +54,9 @@ interface Node {
     suspend fun updateConfig(config: NodeConfig)
 
     /**
-     * Removes the NodeUI password. NodeUI asks for a new one when it is opened the next time
+     * Replaces the password of NodeUI
      */
-    suspend fun resetPassword()
+    suspend fun setPassword(password: String)
 
     /**
      * Initializes node and starts it in foreground service

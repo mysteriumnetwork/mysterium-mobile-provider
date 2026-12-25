@@ -19,7 +19,14 @@
     <string name="open">Open</string>
     <string name="reset">Reset</string>
     <string name="reset_password">Reset password</string>
-    <string name="reset_password_confirmation">You will set a new Node UI password. Your node, its settings and earnings will not change.</string>
+    <string name="reset_password_info">Set a new Node UI password. Your node, its settings and earnings will not change.</string>
+    <string name="new_password">New password</string>
+    <string name="repeat_password">Repeat password</string>
+    <string name="password_too_short">Password must contain at least %1$d characters</string>
+    <string name="password_too_long">Password is too long</string>
+    <string name="passwords_do_not_match">Passwords do not match</string>
+    <string name="password_not_changed">Unable to change the password. Please try again</string>
+    <string name="password_changed">Password changed. Log in with the new password</string>
     <string name="apply">Apply</string>
     <string name="mobile_data_limit_reset">Mobile data limit automatically resets on the first day of each month</string>
     <string name="mobile_data_limit">Mobile data limit</string>

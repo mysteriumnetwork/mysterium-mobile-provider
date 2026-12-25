@@ -1,27 +1,40 @@
 package network.mysterium.provider.ui.screens.nodeui
 
 import android.app.Activity
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
+import network.mysterium.provider.Config
 import network.mysterium.provider.R
 import network.mysterium.provider.extensions.confirmScreenLockIntent
 import network.mysterium.provider.ui.components.buttons.HomeButton
 import network.mysterium.provider.ui.components.buttons.PrimaryTextButton
 import network.mysterium.provider.ui.components.buttons.SettingsButton
 import network.mysterium.provider.ui.components.content.LogoScreenContent
+import network.mysterium.provider.ui.components.input.InputTextField
 import network.mysterium.provider.ui.components.webview.ComposeWebView
 import network.mysterium.provider.ui.navigation.NavigationDestination
 import network.mysterium.provider.ui.navigation.params.NodeUiParam
+import network.mysterium.provider.ui.theme.Paddings
 import network.mysterium.provider.ui.theme.TextStyles
 import org.koin.androidx.compose.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -38,10 +51,30 @@ fun NodeUIScreen(
         viewModel.trackNodeUiOpened()
     }
 
+    val context = LocalContext.current
+    val resetPasswordTitle = stringResource(id = R.string.reset_password)
+    val screenLock =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == Activity.RESULT_OK) {
+                viewModel.setEvent(NodeUI.Event.ScreenLockConfirmed)
+            }
+        }
+
     LaunchedEffect("NodeUI") {
         viewModel.effect.collect {
             when (it) {
-                is NodeUI.Effect.Navigation -> onNavigate(it.destination)
+                NodeUI.Effect.ConfirmScreenLock -> {
+                    val intent = context.confirmScreenLockIntent(resetPasswordTitle)
+                    if (intent != null) {
+                        screenLock.launch(intent)
+                    } else {
+                        viewModel.setEvent(NodeUI.Event.ScreenLockConfirmed)
+                    }
+                }
+
+                NodeUI.Effect.PasswordChanged -> {
+                    Toast.makeText(context, R.string.password_changed, Toast.LENGTH_LONG).show()
+                }
             }
         }
     }
@@ -90,36 +123,48 @@ private fun NodeUIScreenContent(
         )
     }
 
-    if (state.showResetPasswordConfirmation) {
-        ConfirmResetPassword(onEvent = onEvent)
+    state.resetPassword?.let {
+        ResetPasswordDialog(form = it, onEvent = onEvent)
     }
 }
 
 @Composable
-private fun ConfirmResetPassword(
+private fun ResetPasswordDialog(
+    form: NodeUI.ResetPassword,
     onEvent: (NodeUI.Event) -> Unit
 ) {
-    val context = LocalContext.current
-    val title = stringResource(id = R.string.reset_password)
-    val screenLock =
-        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            if (it.resultCode == Activity.RESULT_OK) {
-                onEvent(NodeUI.Event.ConfirmResetPassword)
-            }
-        }
-
     AlertDialog(
         title = {
             Text(
-                text = title,
+                text = stringResource(id = R.string.reset_password),
                 style = TextStyles.header
             )
         },
         text = {
-            Text(
-                text = stringResource(id = R.string.reset_password_confirmation),
-                style = TextStyles.body
-            )
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Paddings.default)
+            ) {
+                Text(
+                    text = stringResource(id = R.string.reset_password_info),
+                    style = TextStyles.body
+                )
+                PasswordField(
+                    title = stringResource(id = R.string.new_password),
+                    value = form.password,
+                    onValueChange = {
+                        onEvent(NodeUI.Event.UpdatePassword(it))
+                    }
+                )
+                PasswordField(
+                    title = stringResource(id = R.string.repeat_password),
+                    value = form.repeated,
+                    onValueChange = {
+                        onEvent(NodeUI.Event.UpdateRepeatedPassword(it))
+                    },
+                    error = form.error?.let { passwordErrorText(it) }
+                )
+            }
         },
         containerColor = Color.White,
         confirmButton = {
@@ -127,12 +172,7 @@ private fun ConfirmResetPassword(
                 text = stringResource(id = R.string.reset),
                 color = Color.Red
             ) {
-                val intent = context.confirmScreenLockIntent(title)
-                if (intent != null) {
-                    screenLock.launch(intent)
-                } else {
-                    onEvent(NodeUI.Event.ConfirmResetPassword)
-                }
+                onEvent(NodeUI.Event.ResetPassword)
             }
         },
         dismissButton = {
@@ -146,6 +186,35 @@ private fun ConfirmResetPassword(
     )
 }
 
+@Composable
+private fun PasswordField(
+    title: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    error: String? = null
+) {
+    InputTextField(
+        modifier = Modifier.fillMaxWidth(),
+        title = title,
+        value = value,
+        onValueChange = onValueChange,
+        error = error,
+        singleLine = true,
+        visualTransformation = PasswordVisualTransformation(),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
+    )
+}
+
+@Composable
+private fun passwordErrorText(error: NodeUI.PasswordError) = when (error) {
+    NodeUI.PasswordError.TOO_SHORT ->
+        stringResource(id = R.string.password_too_short, Config.minPasswordLength)
+
+    NodeUI.PasswordError.TOO_LONG -> stringResource(id = R.string.password_too_long)
+    NodeUI.PasswordError.DO_NOT_MATCH -> stringResource(id = R.string.passwords_do_not_match)
+    NodeUI.PasswordError.NOT_CHANGED -> stringResource(id = R.string.password_not_changed)
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun NodeUIScreenContentPreview() {
@@ -155,7 +224,7 @@ private fun NodeUIScreenContentPreview() {
             reload = {},
             isRegistered = false,
             ignoredUrls = emptyList(),
-            showResetPasswordConfirmation = false,
+            resetPassword = null,
         ),
         onEvent = {},
         onNavigate = {}

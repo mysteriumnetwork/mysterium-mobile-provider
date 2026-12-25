@@ -13,6 +13,9 @@ object Config {
     // "Forgot password?" on the login page of NodeUI
     const val forgotPasswordLink = "$helpLink/en/articles/8005248-forgot-password"
 
+    const val minPasswordLength = 10
+    const val maxPasswordBytes = 72
+
 
     val deeplinkSSO = DeeplinkPath(
         scheme = DeeplinkPath.Scheme.SSO,

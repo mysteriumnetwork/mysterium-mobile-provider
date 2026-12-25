@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import at.favre.lib.crypto.bcrypt.BCrypt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,7 @@ import network.mysterium.node.model.NodeServiceType
 import network.mysterium.node.model.NodeTerms
 import network.mysterium.terms.Terms
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -32,8 +34,9 @@ internal class NodeImpl(
     private companion object {
         val TAG: String = NodeImpl::class.java.simpleName
 
-        // The node uses its default password when this file is missing
+        // The node reads the bcrypt hash of the NodeUI password from this file at every login
         const val PASSWORD_FILE = ".mysterium/nodeui-pass"
+        const val PASSWORD_HASH_COST = 10
     }
 
     private var serviceConnection: ServiceConnection? = null
@@ -66,10 +69,18 @@ internal class NodeImpl(
         service?.updateServices()
     }
 
-    override suspend fun resetPassword() = withContext(Dispatchers.IO) {
+    override suspend fun setPassword(password: String) = withContext(Dispatchers.IO) {
+        val hash = BCrypt.withDefaults().hash(PASSWORD_HASH_COST, password.toByteArray())
         val file = File(context.filesDir, PASSWORD_FILE)
-        if (file.exists() && !file.delete()) {
-            throw IOException("Unable to delete $PASSWORD_FILE")
+        val newFile = File("${file.path}.new")
+
+        // The old password stays valid until the new file is complete
+        FileOutputStream(newFile).use {
+            it.write(hash)
+            it.fd.sync()
+        }
+        if (!newFile.renameTo(file)) {
+            throw IOException("Unable to replace $PASSWORD_FILE")
         }
     }
 

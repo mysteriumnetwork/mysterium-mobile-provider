@@ -21,6 +21,7 @@ sentry = "6.5.0"
 retrofit = "3.0.0"
 retrofit-serialization = "1.0.0"
 okhttp = "5.3.2"
+bcrypt = "0.10.2"
 firebase-analytics = "22.5.0"
 firebase-plugin = "4.4.4"
 
@@ -39,6 +40,7 @@ androidx-compose-foundation = { module = "androidx.compose.foundation:foundation
 androidx-compose-navigation = { module = "androidx.navigation:navigation-compose", version.ref = "compose-navigation" }
 mysterium-node-terms = { module = "network.mysterium:terms", version.ref = "node-terms" }
 mysterium-node = { module = "network.mysterium:provider-mobile-node", version.ref = "node" }
+bcrypt = { module = "at.favre.lib:bcrypt", version.ref = "bcrypt" }
 koin-core = { module = "io.insert-koin:koin-core", version.ref = "koin" }
 koin-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin-compose" }
 markdown = { module = "io.noties.markwon:core", version.ref = "markwon" }
