@@ -106,12 +106,7 @@ class NodeUIViewModel(
 
     private fun checkPassword() {
         val form = currentState.resetPassword ?: return
-        val error = when {
-            form.password.length < Config.minPasswordLength -> NodeUI.PasswordError.TOO_SHORT
-            form.password.toByteArray().size > Config.maxPasswordBytes -> NodeUI.PasswordError.TOO_LONG
-            form.password != form.repeated -> NodeUI.PasswordError.DO_NOT_MATCH
-            else -> null
-        }
+        val error = passwordError(form)
         if (error == null) {
             setEffect { NodeUI.Effect.ConfirmScreenLock }
         } else {
@@ -119,8 +114,16 @@ class NodeUIViewModel(
         }
     }
 
+    private fun passwordError(form: NodeUI.ResetPassword) = when {
+        form.password.length < Config.minPasswordLength -> NodeUI.PasswordError.TOO_SHORT
+        form.password.toByteArray().size > Config.maxPasswordBytes -> NodeUI.PasswordError.TOO_LONG
+        form.password != form.repeated -> NodeUI.PasswordError.DO_NOT_MATCH
+        else -> null
+    }
+
     private fun setPassword() = launch {
-        val form = currentState.resetPassword ?: return@launch
+        // The form could change while the screen lock was open
+        val form = currentState.resetPassword?.takeIf { passwordError(it) == null } ?: return@launch
         setState { copy(resetPassword = null) }
         try {
             node.setPassword(form.password)
