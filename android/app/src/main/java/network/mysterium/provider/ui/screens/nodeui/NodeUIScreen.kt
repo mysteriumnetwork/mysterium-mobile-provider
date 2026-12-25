@@ -186,6 +186,8 @@ private fun ResetPasswordDialog(
     )
 }
 
+private val lineBreaks = Regex("[\\r\\n]")
+
 @Composable
 private fun PasswordField(
     title: String,
@@ -197,7 +199,8 @@ private fun PasswordField(
         modifier = Modifier.fillMaxWidth(),
         title = title,
         value = value,
-        onValueChange = onValueChange,
+        // The login page of NodeUI removes line breaks too
+        onValueChange = { onValueChange(it.replace(lineBreaks, "")) },
         error = error,
         singleLine = true,
         visualTransformation = PasswordVisualTransformation(),
