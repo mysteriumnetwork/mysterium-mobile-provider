@@ -5,8 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
 import network.mysterium.node.Node
 import network.mysterium.node.Storage
 import network.mysterium.node.data.NodeServiceDataSource
@@ -15,6 +17,8 @@ import network.mysterium.node.model.NodeIdentity
 import network.mysterium.node.model.NodeServiceType
 import network.mysterium.node.model.NodeTerms
 import network.mysterium.terms.Terms
+import java.io.File
+import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
@@ -27,6 +31,9 @@ internal class NodeImpl(
 
     private companion object {
         val TAG: String = NodeImpl::class.java.simpleName
+
+        // The node uses its default password when this file is missing
+        const val PASSWORD_FILE = ".mysterium/nodeui-pass"
     }
 
     private var serviceConnection: ServiceConnection? = null
@@ -57,6 +64,13 @@ internal class NodeImpl(
     override suspend fun updateConfig(config: NodeConfig) {
         storage.config = config
         service?.updateServices()
+    }
+
+    override suspend fun resetPassword() = withContext(Dispatchers.IO) {
+        val file = File(context.filesDir, PASSWORD_FILE)
+        if (file.exists() && !file.delete()) {
+            throw IOException("Unable to delete $PASSWORD_FILE")
+        }
     }
 
     private var service: NodeServiceBinder? = null

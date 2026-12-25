@@ -17,6 +17,9 @@
     <string name="shut_down_confirmation">Are you sure you want to stop earning and shut down the node?</string>
     <string name="node_ui">Node UI</string>
     <string name="open">Open</string>
+    <string name="reset">Reset</string>
+    <string name="reset_password">Reset password</string>
+    <string name="reset_password_confirmation">You will set a new Node UI password. Your node, its settings and earnings will not change.</string>
     <string name="apply">Apply</string>
     <string name="mobile_data_limit_reset">Mobile data limit automatically resets on the first day of each month</string>
     <string name="mobile_data_limit">Mobile data limit</string>

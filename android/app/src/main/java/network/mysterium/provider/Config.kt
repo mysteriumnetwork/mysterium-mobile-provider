@@ -10,6 +10,9 @@ object Config {
     const val redirectUriReplacement = "tequilapi/auth"
     const val helpLink = "https://help.mystnodes.com"
 
+    // "Forgot password?" on the login page of NodeUI
+    const val forgotPasswordLink = "$helpLink/en/articles/8005248-forgot-password"
+
 
     val deeplinkSSO = DeeplinkPath(
         scheme = DeeplinkPath.Scheme.SSO,

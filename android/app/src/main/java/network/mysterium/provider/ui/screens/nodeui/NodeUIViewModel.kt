@@ -17,6 +17,7 @@ import network.mysterium.provider.Config
 import network.mysterium.provider.DeeplinkPath
 import network.mysterium.provider.core.CoreViewModel
 import network.mysterium.provider.domain.DeeplinkRedirectionInteractor
+import network.mysterium.provider.ui.navigation.NavigationDestination
 import network.mysterium.provider.ui.navigation.params.NodeUiParam
 
 class NodeUIViewModel(
@@ -40,7 +41,8 @@ class NodeUIViewModel(
             ignoredUrls = listOf(
                 Config.stripeRedirectUrl,
                 Config.payPalRedirectUrl,
-            )
+            ),
+            showResetPasswordConfirmation = false,
         )
     }
 
@@ -66,6 +68,14 @@ class NodeUIViewModel(
             is NodeUI.Event.SetReloadCallback -> {
                 setState { copy(reload = event.reload) }
             }
+
+            NodeUI.Event.ConfirmResetPassword -> {
+                resetPassword()
+            }
+
+            NodeUI.Event.CancelResetPassword -> {
+                setState { copy(showResetPasswordConfirmation = false) }
+            }
         }
     }
 
@@ -82,6 +92,12 @@ class NodeUIViewModel(
         }
     }
 
+    private fun resetPassword() = launch {
+        setState { copy(showResetPasswordConfirmation = false) }
+        node.resetPassword()
+        setEffect { NodeUI.Effect.Navigation(NavigationDestination.NodeUI()) }
+    }
+
     private fun observeIdentity() = launch {
         node.identity.collectLatest {
             setState { copy(isRegistered = it.status == NodeIdentity.Status.REGISTERED) }
@@ -94,6 +110,10 @@ class NodeUIViewModel(
         val stringUrl = url.toString()
         when {
             stringUrl.contains(Config.redirectUriReplacement) -> redirectionUrlReplacement(stringUrl)
+            path.startsWith(Config.forgotPasswordLink) -> {
+                setState { copy(showResetPasswordConfirmation = true) }
+            }
+
             path.startsWith(Config.stripeRedirectUrl) || path.startsWith(Config.payPalRedirectUrl) -> {
                 launch {
                     delay(3000)
